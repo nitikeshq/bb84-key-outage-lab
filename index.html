@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="A browser-based quantum machine learning experiment for early warnings on simulated BB84 links.">
+  <title>BB84 Key Outage Lab</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="intro">
+      <p class="wordmark">Qwegle Research</p>
+      <h1>BB84 Key Outage Lab</h1>
+      <p class="deck">Test whether a four-qubit model can warn that the next block of a simulated quantum key distribution link will produce zero usable secret-key bits.</p>
+      <p class="byline">Nitikesh Pattanayak · Qwegle Technologies Private Limited</p>
+      <a class="paper-link" href="bb84-research-paper.pdf">Read the research paper <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <noscript><p>Enable JavaScript to run the experiment in your browser.</p></noscript>
+
+    <section class="experiment" aria-labelledby="controls-title">
+      <h2 id="controls-title">Experiment</h2>
+      <form id="experiment-form">
+        <div class="controls">
+          <div class="field">
+            <label for="alpha">False-alarm budget</label>
+            <select id="alpha" name="alpha">
+              <option value="0.01">1% per run</option>
+              <option value="0.05" selected>5% per run</option>
+              <option value="0.10">10% per run</option>
+            </select>
+          </div>
+          <div class="field drift-field">
+            <div class="field-row">
+              <label for="drift">Readout drift</label>
+              <output id="drift-value" for="drift">4 pp</output>
+            </div>
+            <input id="drift" name="drift" type="range" min="0" max="0.08" step="0.005" value="0.04" aria-describedby="drift-help">
+            <p class="hint" id="drift-help">Maximum change in readout probability, in percentage points.</p>
+          </div>
+          <button class="primary-button" id="run-button" type="submit">Run experiment</button>
+        </div>
+        <details class="advanced">
+          <summary>Advanced settings</summary>
+          <div class="advanced-fields">
+            <div class="field">
+              <label for="shots">Shots per forecast</label>
+              <select id="shots" name="shots">
+                <option value="64">64 measurements</option>
+                <option value="128">128 measurements</option>
+                <option value="256" selected>256 measurements</option>
+                <option value="512">512 measurements</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="seed">Random seed</label>
+              <input id="seed" name="seed" type="number" min="1" max="999999999" step="1" value="42" required>
+            </div>
+          </div>
+        </details>
+        <p class="status" id="status" role="status"></p>
+      </form>
+    </section>
+
+    <section class="results" aria-labelledby="performance-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="performance-title">Results</h2>
+          <p class="hint" id="run-details">Results will appear after the experiment runs.</p>
+        </div>
+        <button class="secondary-button" id="download" type="button" disabled>Export JSON</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Method</th><th scope="col">False alarms</th><th scope="col">First outages caught</th></tr></thead>
+          <tbody id="metrics">
+            <tr><td colspan="3">Waiting for results</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="hint comparison-note">False alarms are the share of simulated nominal runs with any alert. First-outage recall uses simulated stress runs that start healthy and later fail. An outage counts as caught if an alert comes one block before it.</p>
+
+      <figure class="forecast">
+        <figcaption>
+          <h3>Forecast from one held-out run</h3>
+          <p class="hint" id="plot-summary">The circuit scores each upcoming block using past link measurements.</p>
+        </figcaption>
+        <div class="chart-wrap">
+          <canvas id="chart" role="img" aria-label="Forecast scores, warning threshold, alert points, and failed forecasts across an example run"></canvas>
+        </div>
+        <div class="legend" aria-label="Chart legend">
+          <span><i class="line-swatch" aria-hidden="true"></i> Quantum score</span>
+          <span><i class="threshold-swatch" aria-hidden="true"></i> Warning threshold</span>
+          <span><i class="alert-swatch" aria-hidden="true"></i> Alert</span>
+          <span><i class="failure-swatch" aria-hidden="true"></i> Next block produced zero key bits</span>
+        </div>
+      </figure>
+    </section>
+
+    <details class="theorem">
+      <summary>What the guarantee covers</summary>
+      <p>Calibration uses the highest score in each nominal run. A correction accounts for bounded readout drift. For exchangeable nominal runs, the probability of at least one false alarm in a new run is bounded by the selected budget, averaging over calibration and new runs.</p>
+      <dl>
+        <div><dt>Target per run</dt><dd id="theorem-alpha">5%</dd></div>
+        <div><dt>Calibration correction</dt><dd id="theorem-adjustment">—</dd></div>
+      </dl>
+    </details>
+
+    <footer>
+      <span>Simulated BB84 telemetry · Runs in your browser</span>
+      <span class="footer-links"><a href="repository.html">Source repository</a> <a href="pq-https-check.py" download>Download hybrid HTTPS checker</a></span>
+    </footer>
+  </main>
+
+  <script src="model.js"></script>
+  <script src="experiment.js"></script>
+  <script>
+    (() => {
+      "use strict";
+
+      const elements = Object.fromEntries([
+        "experiment-form", "alpha", "drift", "drift-value", "shots", "seed", "run-button",
+        "status", "download", "chart", "plot-summary", "run-details", "metrics",
+        "theorem-alpha", "theorem-adjustment"
+      ].map(id => [id, document.getElementById(id)]));
+      const percent = value => Number.isFinite(value)
+        ? new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 }).format(value)
+        : "—";
+      let currentResult;
+
+      function drawChart(result) {
+        const canvas = elements.chart;
+        const context = canvas.getContext("2d");
+        if (!context) return;
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
+        if (width < 90 || height < 90) return;
+        const ratio = Math.min(window.devicePixelRatio || 1, 3);
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round(height * ratio);
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+        const margin = { left: 44, right: 16, top: 16, bottom: 43 };
+        const plotWidth = width - margin.left - margin.right;
+        const plotHeight = height - margin.top - margin.bottom;
+        const plotBottom = margin.top + plotHeight;
+        const points = result.example ?? [];
+        const first = points[0]?.block ?? 1;
+        const last = points[points.length - 1]?.block ?? result.horizon ?? 2;
+        const x = block => margin.left + (block - first) / Math.max(1, last - first) * plotWidth;
+        const y = score => margin.top + (1 - score) * plotHeight;
+        const threshold = result.rows.find(row => row.id === "robust")?.threshold;
+
+        context.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+        context.textBaseline = "middle";
+        context.textAlign = "right";
+        for (const tick of [0, 0.25, 0.5, 0.75, 1]) {
+          context.beginPath();
+          context.strokeStyle = "#dde2de";
+          context.moveTo(margin.left, y(tick));
+          context.lineTo(width - margin.right, y(tick));
+          context.stroke();
+          context.fillStyle = "#465249";
+          context.fillText(tick.toFixed(2), margin.left - 9, y(tick));
+        }
+
+        context.textAlign = "center";
+        const ticks = width < 520 ? 3 : 5;
+        const blockTicks = new Set(Array.from({ length: ticks + 1 },
+          (_, index) => Math.round(first + (last - first) * (index / ticks))));
+        for (const block of blockTicks) {
+          context.fillStyle = "#465249";
+          context.fillText(String(block), x(block), plotBottom + 14);
+        }
+        context.fillText("Forecast at block", margin.left + plotWidth / 2, height - 7);
+
+        if (Number.isFinite(threshold)) {
+          context.setLineDash([6, 4]);
+          context.strokeStyle = "#865c11";
+          context.beginPath();
+          context.moveTo(margin.left, y(threshold));
+          context.lineTo(width - margin.right, y(threshold));
+          context.stroke();
+          context.setLineDash([]);
+        }
+        for (const point of points.filter(item => item.failure)) {
+          const step = plotWidth / Math.max(1, last - first);
+          const start = Math.max(margin.left, x(point.block) - step / 5);
+          const end = Math.min(width - margin.right, x(point.block) + step / 5);
+          context.fillStyle = "rgba(165, 64, 75, 0.16)";
+          context.fillRect(start, margin.top, Math.max(2, end - start), plotHeight);
+        }
+        if (points.length > 0) {
+          context.beginPath();
+          context.moveTo(x(points[0].block), y(points[0].score));
+          for (const point of points.slice(1)) {
+            context.lineTo(x(point.block), y(point.score));
+          }
+          context.strokeStyle = "#187254";
+          context.lineWidth = 2;
+          context.lineJoin = "round";
+          context.stroke();
+          for (const point of points.filter(item => item.alert)) {
+            context.beginPath();
+            context.arc(x(point.block), y(point.score), 4, 0, 2 * Math.PI);
+            context.fillStyle = "#187254";
+            context.fill();
+            context.lineWidth = 2;
+            context.strokeStyle = "#ffffff";
+            context.stroke();
+          }
+        }
+      }
+
+      function render(result) {
+        const exampleFailureBlock = result.exampleFailureBlock;
+        const threshold = result.rows.find(row => row.id === "robust")?.threshold;
+        const failureText = Number.isFinite(exampleFailureBlock)
+          ? " The first simulated outage was at block " + exampleFailureBlock + "."
+          : "";
+        const thresholdText = Number.isFinite(threshold)
+          ? "Warning threshold " + threshold.toFixed(3) + "."
+          : "This setting produced no finite warning threshold.";
+        elements["plot-summary"].textContent = thresholdText + failureText;
+        elements.chart.setAttribute("aria-label", "Robust quantum forecast scores over one held-out run. " + thresholdText + failureText);
+        const onsetCount = Number.isInteger(result.eligibleOnsetRuns)
+          ? " (" + result.eligibleOnsetRuns + " with an outage after a healthy start)"
+          : "";
+        elements["run-details"].textContent =
+          result.calibrationRuns + " calibration runs · " + result.testRuns +
+          " nominal test runs · " + result.stressRuns + " stress runs" + onsetCount +
+          " · " + result.horizon + " forecasts per run";
+        const tables = result.rows.map(row => {
+          const tr = document.createElement("tr");
+          if (row.id === "robust") tr.className = "highlighted";
+          const label = document.createElement("th");
+          label.scope = "row";
+          label.textContent = row.name;
+          tr.append(label);
+          for (const value of [percent(row.falseAlarmRate), percent(row.onsetDetectionRate)]) {
+            const item = document.createElement("td");
+            item.textContent = value;
+            tr.append(item);
+          }
+          return tr;
+        });
+        elements.metrics.replaceChildren(...tables);
+        elements["theorem-alpha"].textContent = percent(result.alpha);
+        elements["theorem-adjustment"].textContent = percent(result.adjustment);
+        drawChart(result);
+      }
+
+      async function update(event) {
+        event?.preventDefault();
+        elements["run-button"].disabled = true;
+        elements.download.disabled = true;
+        elements.status.textContent = "Running the simulation…";
+        const options = Object.fromEntries(["alpha", "drift", "shots", "seed"]
+          .map(name => [name, Number(elements[name].value)]));
+        try {
+          await new Promise(resolve => setTimeout(resolve, 30));
+          currentResult = await window.QKDExperiment.run(options);
+          render(currentResult);
+          elements.download.disabled = false;
+          elements.status.textContent = "Complete · seed " + options.seed;
+        } catch (error) {
+          currentResult = null;
+          console.error(error);
+          elements.status.textContent = "The experiment could not run. Check the inputs and retry.";
+        } finally {
+          elements["run-button"].disabled = false;
+        }
+      }
+
+      elements.drift.addEventListener("input", () => {
+        elements["drift-value"].value = Number((Number(elements.drift.value) * 100).toFixed(1)) + " pp";
+      });
+      elements["experiment-form"].addEventListener("submit", update);
+      elements.download.addEventListener("click", () => {
+        if (!currentResult) return;
+        const resultFile = URL.createObjectURL(new Blob(
+          [JSON.stringify(currentResult, null, 2)], { type: "application/json" }));
+        const link = document.createElement("a");
+        link.href = resultFile;
+        link.download = "bb84-experiment.json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(resultFile), 1000);
+      });
+      if (typeof ResizeObserver === "function") {
+        new ResizeObserver(() => {
+          if (currentResult) drawChart(currentResult);
+        }).observe(elements.chart);
+      }
+      update();
+    })();
+  </script>
+</body>
+</html>

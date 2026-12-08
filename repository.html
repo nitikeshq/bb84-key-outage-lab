@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Source, benchmark, and research paper for the BB84 Key Outage Lab.">
+  <title>Source · BB84 Key Outage Lab</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .source-content { max-width: 720px; }
+    .source-content h1 { font-size: clamp(2.4rem, 6vw, 3.65rem); }
+    .source-nav { display: flex; flex-wrap: wrap; gap: 8px 19px; margin-top: 17px; font-size: 0.9rem; }
+    .source-section { margin-top: 5px; padding: 16px 0; border-top: 1px solid var(--line); }
+    .source-section p { margin-top: 6px; color: var(--muted); font-size: 0.9rem; }
+    .source-section pre { margin: 9px 0 0; padding: 10px 12px; overflow: auto; border-radius: 4px; background: var(--soft); }
+    .source-files { list-style: none; margin: 9px 0 0; padding: 0; }
+    .source-files li { display: grid; grid-template-columns: minmax(125px, 0.4fr) 1fr; gap: 4px 13px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 0.88rem; }
+    .source-files a { width: fit-content; }
+    .source-files span { color: var(--muted); }
+    @media (max-width: 520px) { .source-files li { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="shell source-content">
+    <header class="intro">
+      <p class="wordmark">Qwegle Research</p>
+      <h1>BB84 Key Outage Lab source</h1>
+      <p class="byline">Nitikesh Pattanayak · Qwegle Technologies Private Limited</p>
+      <nav class="source-nav" aria-label="Project resources">
+        <a href="index.html">Open demo</a>
+        <a href="bb84-research-paper.pdf">Read the research paper</a>
+        <a href="https://github.com/nitikeshq/bb84-key-outage-lab/archive/refs/heads/main.zip">Download source ZIP</a>
+        <a href="https://github.com/nitikeshq/bb84-key-outage-lab">Open on GitHub</a>
+      </nav>
+    </header>
+
+    <section class="source-section" aria-labelledby="clone-title">
+      <h2 id="clone-title">Clone the Git repository</h2>
+      <p>Clone the public repository to run the demo locally.</p>
+      <pre><code>git clone https://github.com/nitikeshq/bb84-key-outage-lab.git</code></pre>
+    </section>
+
+    <section class="source-section" aria-labelledby="benchmark-title">
+      <h2 id="benchmark-title">Run the benchmark</h2>
+      <p>Extract the ZIP. Open <code>index.html</code> in a browser to use the demo offline. To reproduce the benchmark, run this command in the extracted folder with Node.js 18 or later.</p>
+      <pre><code>node benchmark.js &gt; benchmark-results.json</code></pre>
+    </section>
+
+    <section class="source-section" aria-labelledby="files-title">
+      <h2 id="files-title">Project files</h2>
+      <ul class="source-files">
+        <li><a href="README.md"><code>README.md</code></a><span>Setup, forecast metrics, and simulation assumptions</span></li>
+        <li><a href="model.js"><code>model.js</code></a><span>Synthetic BB84 telemetry and quantum and classical models</span></li>
+        <li><a href="experiment.js"><code>experiment.js</code></a><span>Calibration, simulated readout, and evaluation</span></li>
+        <li><a href="benchmark.js"><code>benchmark.js</code></a><span>Benchmark runner</span></li>
+        <li><a href="benchmark-results.json"><code>benchmark-results.json</code></a><span>Settings, individual runs, and aggregate results</span></li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

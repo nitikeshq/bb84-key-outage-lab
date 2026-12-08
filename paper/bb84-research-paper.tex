@@ -1,0 +1,232 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.92in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs,graphicx,microtype}
+\usepackage[hidelinks]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\clip}{\operatorname{clip}}
+\newcommand{\Real}{\mathbb{R}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\setlength{\emergencystretch}{2em}
+\hypersetup{pdftitle={Finite Sample False Alarm Control for Quantum Circuit Monitoring of BB84 Links},pdfauthor={Nitikesh Pattanayak}}
+\title{Finite Sample False Alarm Control for Quantum Circuit Monitoring of BB84 Links}
+\author{Nitikesh Pattanayak\\[3pt]\normalsize Qwegle Technologies Private Limited}
+\date{8 December 2026 \enspace\textbar\enspace Research preprint}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+An advisory monitor for quantum key distribution can misfire when the classifier's quantum processor drifts between calibration and deployment. We study a binary quantum readout and derive the minimum probability of relabeling a commissioning zero as one that gives uniform stochastic domination under specified operator bounds. Coupling each readout to a common reference transfers a standard split-conformal rank bound to the probability of any false alarm over a fixed monitoring run, with no independence assumption between telemetry blocks. A pure-state witness shows that a smaller correction can make the false-alarm probability approach one as the number of shots grows. We implement the common-basis case with a four-qubit variational classifier and synthetic BB84-inspired telemetry. Across 20 seeded replications at an eight-percentage-point readout drift bound, the adjusted quantum monitor averaged 2.38\% nominal-run false alarms and 8.96\% first-outage recall. The same unadjusted circuit averaged 8.25\% and 27.80\%, respectively. Logistic regression averaged 4.53\% false alarms and 25.96\% first-outage recall. The findings support the calibration method as a reliability mechanism and identify first-outage detection as the limiting operational metric.
+\end{abstract}
+
+\textbf{Keywords.} Quantum key distribution, readout drift, quantum machine learning, conformal calibration, false alarms.
+
+\section{Introduction}
+
+Quantum key distribution (QKD) uses quantum measurements as part of establishing shared secret keys. BB84 and its decoy-state implementations determine whether keys can be extracted using protocol-specific post-processing and security conditions \cite{bb84,finitekey}. An operator may also want an early warning that a link will fail to provide keys. This is an availability problem. Our monitor uses historic telemetry to issue an advisory warning for the next block. BB84's cryptographic acceptance decision comes from the protocol's security analysis.
+
+A monitor can generate false alarms at two different stages. Repeated forecasts make a per-forecast alarm rate unsuitable as a guarantee for an entire shift or other fixed monitoring run. A quantum classifier introduces a second problem: the distribution of the measured score may shift after commissioning because its processor's readout changes. We distinguish this processor's readout from the optical disturbance that generates the QKD telemetry. We ask whether a fixed threshold can control the chance of any false alarm over a nominal run when the classifier has bounded readout drift.
+
+The main result gives a sufficient and sharp one-sided adjustment for binary readout, then combines it with a finite-sample rank argument. The prototype separately measures how much warning utility survives the more conservative threshold. It uses a simulated quantum circuit and an explicit key-availability proxy. Those design choices permit rerunning the benchmark in an ordinary browser.
+
+\section{Related Work and Contribution}
+
+\textbf{Quantum conformal prediction.} Park and Simeone develop finite-sample prediction sets from quantum circuit shots and analyze structured noise within the sampling process \cite{park}. Spencer, Nicholls, and Caprio study nonstationary processor noise and adaptive online coverage, with a separate analysis linking finite-sample error to distributional shift \cite{spencer}. Our target is a fixed-horizon probability of any false alarm with a frozen threshold and specified one-sided readout bounds. No deployment labels enter the threshold rule.
+
+\textbf{Robust calibration and trajectory-level alarms.} Split-conformal ranks are standard \cite{lei,barber}. Jeary et al. use verified upper bounds on calibration scores under adversarial input perturbations, and Qian and Xing study calibration perturbations and score dominance \cite{jeary,qian}. Aseeri applies trajectory aggregation and conformal calibration to control a per-trajectory false alarm \cite{aseeri}. The paper uses these established ideas. Its distinct contribution is the end-to-end specialization to a physically implementable binary readout correction: the minimum one-way relabeling rate under operator bounds, transfer of the trajectory-level guarantee through shotwise coupling, and an explicit failure construction below that rate. The operator comparison itself is an instance of positive-semidefinite domination, closely related to max-relative entropy \cite{datta}.
+
+\textbf{QKD monitoring.} Experimental work has used error-rate time series to diagnose active QKD links \cite{diagnostics}. QKD-XGuard applies conformal prediction to simulated BB84 anomaly detection, and Q-TRACE studies physical-layer monitoring and commissioning mismatch \cite{xguard,qtrace}. These address related monitoring questions. Our empirical target is the first transition to a nonpositive key-availability proxy, and our theorem addresses drift of the quantum classifier's measurement. Synthetic BB84 telemetry and variational circuits have also been combined in prior work \cite{alkuwari}. A targeted literature check found the individual ingredients in prior work. Priority for the exact end-to-end guarantee with the sharpness construction remains a provisional novelty claim.
+
+\section{Monitoring Model}
+
+A monitoring run consists of \(H\) forecast opportunities. At time \(t\), features computed through the current BB84-inspired block are encoded by a frozen circuit as a state \(\rho_t\). The classifier executes \(m\) fresh preparations and measures a binary flag \(Z_{t,j}\). Higher flag fractions represent higher predicted risk. The block score and run maximum are
+\begin{equation}
+ S_t=\frac{1}{m}\sum_{j=1}^{m} Z_{t,j},
+ \qquad M=\max_{1\le t\le H} S_t.
+\end{equation}
+A false alarm is an alert anywhere in a prespecified nominal run. In the simulation, nominal trajectories have a positive proxy throughout the observed current and target blocks. The forecast is advisory. Telemetry and subsequent state preparations are exogenous to the alerts.
+
+For each shot let \(E\) denote the binary measurement effect for flag one. For a fresh state \(\rho\), the conditional flag probability is \(\Tr(E\rho)\), where \(0\preceq E\preceq I\). Fix known effects \(A,B\) satisfying \(0\preceq A,B\preceq I\). We assume the commissioning effect satisfies \(E_{\mathrm{cal}}\succeq A\) and the deployment effect satisfies \(E_{\mathrm{dep}}\preceq B\) on every shot, including after conditioning on the complete exogenous telemetry and the preceding shot history. The bounds allow the measurement to vary across blocks, runs, and histories within the stated class.
+
+The \(n\) nominal commissioning trajectories and one nominal deployment trajectory are exchangeable given the fixed design and established effect bounds. Blocks within a trajectory can be dependent. Conditioned on the trajectories, the prepared-state schedule is fixed and exogenous to the readout, relabeling, and alarm outcomes. We use an independent randomized correction only during commissioning. A recorded zero is changed to one with probability \(r\), and ones are retained. The deployment measurements use the ordinary score.
+
+\section{Finite Sample Guarantee}
+
+\begin{theorem}[Minimum relabeling rate and run-level false alarms]
+The smallest relabeling rate ensuring that the adjusted commissioning effect dominates \(B\) uniformly over the assumed readout class is
+\begin{equation}
+ r_*=\min\bigl\{r\in[0,1]\mid (1-r)A+r I\succeq B\bigr\}.
+ \label{eq:minimum}
+\end{equation}
+For \(I-A\succ0\), its closed form is
+\begin{equation}
+ r_*=\max\!\left\{0,\lambda_{\max}\!\left[
+ (I-A)^{-1/2}(B-A)(I-A)^{-1/2}
+ \right]\right\}.
+ \label{eq:spectral}
+\end{equation}
+For \(r\ge r_*\), let \(k=\lceil(n+1)(1-\alpha)\rceil\), with \(0<\alpha<1\). Use the \(k\)-th smallest adjusted commissioning run maximum as the threshold \(q\), or use \(+\infty\) if \(k=n+1\). Warn when a deployment block score is strictly greater than \(q\). Then
+\begin{equation}
+ \Pr(\text{at least one false alarm in a nominal deployment run})
+ \le \frac{n+1-k}{n+1}
+ =\frac{\lfloor(n+1)\alpha\rfloor}{n+1}
+ \le \alpha .
+ \label{eq:bound}
+\end{equation}
+The probability averages over commissioning and deployment runs and the measurement and relabeling draws.
+\end{theorem}
+
+\begin{proof}
+The adjusted probability of a one is \(p+r(1-p)\) when the original probability is \(p\). Hence the effective commissioning effect is \((1-r)E_{\mathrm{cal}}+rI\), which dominates \((1-r)A+rI\). The inequality in \eqref{eq:minimum} is sufficient and is necessary for uniform operator domination because the endpoints \(A,B\) themselves are allowed. Positive-semidefinite order is equivalent to comparison of expectations over all density operators. The feasible set is closed and contains \(r=1\). When \(I-A\) is positive definite, congruence by \((I-A)^{-1/2}\) turns the condition \(r(I-A)\succeq B-A\) into the largest-eigenvalue condition in \eqref{eq:spectral}.
+
+Fix the complete telemetry trajectories for the coupling step. At each shot, generate a fresh uniform variable and construct a reference Bernoulli bit whose success probability is \(\Tr(B\rho)\). Use the same uniform variable to generate the observed bit with its own conditional success probability, in measurement order. In commissioning, the observed bit here means the independently relabeled bit. The lower bound on its success probability continues to hold after averaging over any unobserved raw history. A commissioning bit is therefore at least its reference bit, and a deployment bit is at most its reference bit. This ordering carries through block averages, run maxima, and the commissioning order statistic. In the coupling, any false alarm in the actual process implies a false alarm in the reference process.
+
+Now average over trajectories. The reference run scores are exchangeable because every run uses the same fixed reference effect and independent uniforms. Break ties uniformly when ranking the \(n+1\) reference scores. Strict exceedance of the \(k\)-th commissioning reference score implies rank greater than \(k\). The deployment reference rank is uniform, which gives \eqref{eq:bound}. An infinite threshold gives zero false alarms.
+\end{proof}
+
+\begin{proposition}[Failure below the minimum]
+For any \(r<r_*\), there is a nominal one-block example for which the procedure with a finite threshold has false-alarm probability tending to one as \(m\) grows.
+\end{proposition}
+
+\begin{proof}
+An eigenvector witnessing failure of \((1-r)A+rI\succeq B\) gives a pure state \(\rho\) with gap \(\Delta=\Tr(B\rho)-\Tr(((1-r)A+rI)\rho)>0\). Use that same state every shot in every one-block nominal run, with effects \(A\) at commissioning and \(B\) at deployment. Take independent shot draws. If every commissioning fraction is at most the midpoint of the two expectations and the deployment fraction is strictly above it, a false alarm occurs whenever \(k\le n\). Hoeffding's inequality \cite{hoeffding} and a union bound give
+\begin{equation}
+ \Pr(\text{false alarm})\ge 1-(n+1)\exp(-m\Delta^2/2).
+\end{equation}
+This proves sharpness over the stated class for this relabeling and threshold rule.
+\end{proof}
+
+\textbf{Common-basis implementation.} If \(A\) and \(B\) are diagonal in the flag basis, let \(L_j\) and \(U_j\) be their entries for basis bit \(j\in\{0,1\}\). The implementation uses
+\begin{equation}
+ r_* = \max\!\left\{0,\max_{j:L_j<1}\frac{U_j-L_j}{1-L_j}\right\},
+ \label{eq:binary}
+\end{equation}
+with value zero when both \(L_j\) equal one. Formula \eqref{eq:minimum} also handles general noncommuting effects. The experiment studies only \eqref{eq:binary}. The theorem applies to any frozen classifier returning the stipulated binary readout. Forecast accuracy and computational benefit are empirical questions.
+
+\section{Proof of Concept}
+
+\subsection{Telemetry and Forecast Target}
+
+We simulate two optical intensities motivated by the one-decoy setting. Each block allocates 220{,}000 pulses in a 75:25 split between signal and decoy, with mean intensity parameters 0.55 and 0.12. At optical loss \(\ell\) dB the effective transmittance is \(10^{-\ell/10}\), and the optical click probability for intensity \(\mu\) is \(1-\exp(-\mu 10^{-\ell/10})\). The generator adds a dark-count probability of \(2.5\times10^{-5}\). It uses rounded and clipped normal approximations to binomial draws for detection and error counts. Stress runs include increasing loss, increasing optical error, or both. Nominal runs are sampled from a stochastic no-stress generator conditioned on positive proxy values throughout the run.
+
+For signal and decoy detection counts \(N_s,N_d\) and their error counts \(E_s,E_d\), let \(e=(E_s+E_d+0.5)/(N_s+N_d+1)\). The illustrative key-availability proxy is
+\begin{equation}
+ G=(N_s+0.5N_d)[1-2.2h_2(e)]-415-6.5\sqrt{N_s},
+ \qquad Y_{t+1}=\mathbf{1}\{G_{t+1}\le0\}.
+ \label{eq:proxy}
+\end{equation}
+Here \(h_2\) is binary entropy. The constants set the synthetic operating range. The proxy is a unitless synthetic score. Field evaluation would use a device's protocol-appropriate acceptance result and an operational definition of outages.
+
+Predictors receive four clipped features in \([-1,1]\): \(-G_t/850\), \((e_t-0.041)/0.072\), \((G_{t-1}-G_t)/340\), and \(\log[(N_{s,t-1}+1)/(N_{s,t}+1)]/0.48\). None depends on block \(t+1\).
+
+\subsection{Models and Readout}
+
+The variational classifier starts in \(\lvert0000\rangle\) and has two layers of data-encoded \(R_y\) rotations with eight learned angles. Controlled-NOT gates follow the first layer (\(0\to1, 2\to3, 3\to0\)) and the second (\(1\to2, 2\to0\)). The simulator computes the Born probability of measuring one on qubit zero from the 16 amplitudes. We train it with squared error, parameter-shift gradients, and Adam for 95 minibatches of size 30 \cite{schuld}. A logistic regression uses the identical features, training examples and sampled batches, and is optimized with the logistic loss. Every batch has 15 positive and 15 negative examples sampled with replacement from 22 nominal and 50 stress training trajectories. The models are frozen during calibration and evaluation.
+
+At commissioning, \(L=(0.02,0.94)\), where entries are the probabilities of recording one given ideal bits zero and one, respectively. For drift level \(d\), the deployment probabilities can increase by at most \((d,0.04d)\). The injected schedule combines an increasing within-run component and a sinusoidal component within the specified bounds. The quantum predictions use 256 simulated Bernoulli shots per forecast. Adjusted and unadjusted quantum scores share the same trained circuit and deployment measurements and use different thresholds. The logistic baseline is deterministic and has its own threshold, computed using the same rank rule. Its scores are unaffected by the simulated processor readout.
+
+\subsection{Evaluation Protocol}
+
+Every seed produces separate training, nominal calibration, nominal test, and stress test draws. At each drift level we use \(n=299\) nominal commissioning runs, 600 nominal test runs, 200 stress runs, and \(H=24\) forecast opportunities per run. The threshold is the 285th order statistic at \(\alpha=0.05\). A result at the demo's seed 42 is reported separately from the benchmark over seeds 101 through 120 at \(d\in\{0,0.04,0.08\}\). The same trajectories are reused across drift levels within a seed. The replicate is the seed, including its fitted models and thresholds.
+
+The primary utility metric is \emph{first-outage recall}: among stress trajectories with a positive proxy at entry and a later failed target, the proportion with a warning immediately before the first failed block. Nominal-run false-alarm probability counts a run only once when one or more forecasts cross the threshold. A secondary any-failure metric checks whether a stressed run with at least one nonpositive target received a warning before any failed block. It can credit an alert after the first outage and therefore measures a different operational outcome. A correct forecast precedes its target by one block by design.
+
+Across seeds we report arithmetic means of seed-level proportions, with uncertainty summarized by 95\% Student \(t\) intervals over the 20 seed-level values. Paired differences use the per-seed difference before averaging, preserving the comparison on common test trajectories and training inputs. The intervals summarize the simulation study and do not describe performance on deployed QKD hardware.
+
+\section{Results}
+
+\subsection{The Browser Demonstration}
+
+Table~\ref{tab:default} reports seed 42 with a drift bound of four percentage points. There were 199 stress runs containing at least one failed target and 173 eligible first-outage runs. The correction increased the quantum threshold from 0.559 to 0.578. It reduced nominal false alarms from 48 to 30 among 600 runs. The number of eligible outages warned about before onset fell from 49 to 28. The any-failure counts show why an evaluation that accepts post-onset alerts can substantially overstate early-warning utility.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Default demonstration at a 5\% false-alarm budget and a four-percentage-point readout drift bound.}
+\label{tab:default}
+\begin{tabular}{lrrrr}
+\toprule
+Method & Threshold & False alarms & First outage & Any failure\\
+\midrule
+Quantum, adjusted   & 0.578 & 30/600 (5.00\%) & 28/173 (16.18\%) & 196/199\\
+Quantum, unadjusted & 0.559 & 48/600 (8.00\%) & 49/173 (28.32\%) & 197/199\\
+Logistic regression & 0.577 & 33/600 (5.50\%) & 41/173 (23.70\%) & 196/199\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Repeated Experiments}
+
+At each drift level, the 20 replications contained 12{,}000 nominal test runs and 4{,}000 stress runs, of which 3{,}484 were eligible for first-outage recall. Table~\ref{tab:benchmark} reports mean seed-level rates, and Figure~\ref{fig:tradeoff} shows the trade-off. With no injected drift, the two quantum thresholds and outcomes coincide. With drift, the adjusted threshold uses the stated upper bound, while the realized time-varying process can remain below that bound. This conservatism helps explain the decline in adjusted false alarms as the allowed drift increases.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Across-seed simulation results. Entries are percentage means with 95\% \(t\) intervals across 20 seed-level proportions. Drift denotes the upper increase in the probability of recording one given ideal zero.}
+\label{tab:benchmark}
+\begin{tabular}{@{}rlll@{}}
+\toprule
+Drift (pp) & Method & Nominal false alarms (\%) & First-outage recall (\%)\\
+\midrule
+0 & Quantum, both thresholds & 4.33 [3.67, 5.00] & 14.75 [12.71, 16.80]\\
+0 & Logistic regression & 4.53 [3.71, 5.36] & 25.96 [23.64, 28.29]\\
+\addlinespace
+4 & Quantum, adjusted & 3.21 [2.73, 3.69] & 11.34 [9.66, 13.02]\\
+4 & Quantum, unadjusted & 6.07 [5.19, 6.95] & 20.31 [17.87, 22.76]\\
+4 & Logistic regression & 4.53 [3.71, 5.36] & 25.96 [23.64, 28.29]\\
+\addlinespace
+8 & Quantum, adjusted & 2.38 [1.92, 2.83] & 8.96 [7.41, 10.52]\\
+8 & Quantum, unadjusted & 8.25 [7.44, 9.06] & 27.80 [25.03, 30.58]\\
+8 & Logistic regression & 4.53 [3.71, 5.36] & 25.96 [23.64, 28.29]\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{benchmark-tradeoff.pdf}
+\caption{False alarms and first-outage recall as the readout drift bound increases. Points and intervals summarize the 20 seeded replications. The dashed horizontal line marks the nominal 5\% false-alarm budget.}
+\label{fig:tradeoff}
+\end{figure}
+At drift bounds of four and eight percentage points, adjustment lowered the false-alarm percentage by 2.86 [2.32, 3.40] and 5.88 [5.38, 6.37] percentage points, respectively, in paired comparisons against the unadjusted circuit. First-outage recall fell by 8.97 [7.57, 10.37] and 18.84 [16.58, 21.10] points. The comparison uses identical measured scores at deployment, so the differences here are attributable to threshold calibration.
+
+Adjusted quantum onset recall was lower than logistic regression by 11.21, 14.62, and 17.00 percentage points across the three drift settings. The methods share a nominal calibration target but do not necessarily achieve identical empirical false-alarm rates. At zero drift the observed false-alarm means are close, while onset recall differs substantially. At higher drift the adjusted circuit operates more conservatively. Any-failure recall across the methods and settings ranged from 99.52\% to 99.80\%, despite much lower recall for the onset itself.
+
+\section{Discussion}
+
+\textbf{Use case.} False-alarm control is useful when a team wants an advisory monitor for a QKD link and repeatedly scores telemetry within a fixed maintenance window. The proof gives a way to retain a finite-sample monitoring budget when an existing classifier uses a quantum readout and reliable drift bounds are available. Logistic regression is the stronger candidate for this forecasting task in the synthetic comparison. It caught more first outages than the adjusted circuit at every tested drift level. It also avoids the shot budget and the need to characterize a classifier's quantum readout. The present work is best viewed as a study of the calibration safeguard, with BB84-inspired availability forecasting as the test case.
+
+\textbf{Practical scope.} The theoretical bound averages over fresh calibration and deployment runs. A realized threshold's conditional false-alarm probability can differ from this marginal bound. Reusing the rule over many monitoring windows, changing the horizon or the model after calibration, or allowing alerts to alter the link requires a separate analysis. Field use would require independently justified measurement bounds and a protocol-specific definition of an outage, along with evidence that nominal trajectories are exchangeable within the chosen operating population. A service interruption also depends on key buffers and consumption, quantities outside this benchmark.
+
+\textbf{Empirical limits.} The telemetry, qubit states, and noise are simulated. The scalar common-basis readout model exercises only one part of the operator theorem. The synthetic proxy lacks single-photon parameter estimates, basis-wise finite-size uncertainty, and composable security accounting. The experiment evaluates one small circuit and one classical learning baseline. The evidence is limited to the simulated operational metrics. Evaluations on independently collected device logs should compare against simple margin thresholds, change detection, and tuned classical learners at matched false-alarm levels \cite{bowles}.
+
+\section{Conclusion}
+
+One-sided relabeling of commissioning measurements can transfer a run-level false-alarm guarantee to bounded quantum readout drift. The minimum rate follows from an operator inequality, and a witness state shows why a smaller rate cannot ensure uniform protection for the stated rule. In the simulation, correction cut false alarms and reduced true warnings before the first outage. The demonstrated value lies in making that reliability trade-off measurable and provable.
+
+\section*{Reproducibility}
+
+All observations are generated from seeds. The \href{https://qwegle-bb84-key-outage-lab.singleinlet16.chatgpt.site/}{BB84 Key Outage Lab} runs the four-qubit model in the browser. The accompanying source distribution includes the generator, experiment, Node.js benchmark runner, and seed-level results. Running \texttt{node benchmark.js} repeats the 20-seed study and writes a JSON report. The results record the demonstration at seed 42 and the study seeds separately. The benchmark runs with synthetic data and classical statevector simulation. This manuscript is a research preprint.
+
+\begin{thebibliography}{99}
+\bibitem{bb84} C. H. Bennett and G. Brassard. Quantum cryptography: Public key distribution and coin tossing. \emph{Theoretical Computer Science}, 560:7--11, 2014. Reprint of the 1984 paper. \href{https://doi.org/10.1016/j.tcs.2014.05.025}{doi:10.1016/j.tcs.2014.05.025}.
+\bibitem{finitekey} J. Wiesemann, J. Krause, D. Tupkary, N. Lütkenhaus, D. Rusca, and N. Walenta. A consolidated and accessible security proof for finite-size decoy-state quantum key distribution. \emph{Quantum}, 10:2037, 2026. \href{https://doi.org/10.22331/q-2026-03-23-2037}{doi:10.22331/q-2026-03-23-2037}.
+\bibitem{park} S. Park and O. Simeone. Quantum conformal prediction for reliable uncertainty quantification in quantum machine learning. \emph{IEEE Transactions on Quantum Engineering}, 5:1--24, 2024. \href{https://doi.org/10.1109/TQE.2023.3333224}{doi:10.1109/TQE.2023.3333224}.
+\bibitem{spencer} D. Spencer, S. Nicholls, and M. Caprio. Adaptive conformal prediction for quantum machine learning. \emph{Transactions on Machine Learning Research}, 2026. \href{https://arxiv.org/abs/2511.18225}{arXiv:2511.18225}.
+\bibitem{lei} J. Lei, M. G'Sell, A. Rinaldo, R. J. Tibshirani, and L. Wasserman. Distribution-free predictive inference for regression. \emph{Journal of the American Statistical Association}, 113(523):1094--1111, 2018. \href{https://doi.org/10.1080/01621459.2017.1307116}{doi:10.1080/01621459.2017.1307116}.
+\bibitem{barber} R. F. Barber, E. J. Candès, A. Ramdas, and R. J. Tibshirani. Conformal prediction beyond exchangeability. \emph{Annals of Statistics}, 51(2):816--845, 2023. \href{https://doi.org/10.1214/23-AOS2276}{doi:10.1214/23-AOS2276}.
+\bibitem{jeary} L. Jeary, T. Kuipers, M. Hosseini, and N. Paoletti. Verifiably robust conformal prediction for probabilistic guarantees under adversarial attacks. \emph{Pattern Recognition}, 170:112051, 2026. \href{https://doi.org/10.1016/j.patcog.2025.112051}{doi:10.1016/j.patcog.2025.112051}.
+\bibitem{qian} X. Qian and Y. Xing. Ensuring calibration robustness in split conformal prediction under adversarial attacks. Preprint, 2025. \href{https://arxiv.org/abs/2511.18562}{arXiv:2511.18562}.
+\bibitem{aseeri} A. O. Aseeri. Safety-calibrated out-of-distribution prediction via contrastive embeddings for safety-critical systems. \emph{Electronics}, 15(11):2408, 2026. \href{https://doi.org/10.3390/electronics15112408}{doi:10.3390/electronics15112408}.
+\bibitem{datta} N. Datta. Min- and max-relative entropies and a new entanglement monotone. \emph{IEEE Transactions on Information Theory}, 55(6):2816--2826, 2009. \href{https://arxiv.org/abs/0803.2770}{arXiv:0803.2770}.
+\bibitem{diagnostics} G. Maragkopoulos, A. Mandilara, T. Nikas, and D. Syvridis. Real-time diagnostics on a QKD link via QBER time-series analysis. \emph{Entropy}, 26(11):922, 2024. \href{https://doi.org/10.3390/e26110922}{doi:10.3390/e26110922}.
+\bibitem{xguard} W. Zita. QKD-XGuard: Physics-informed conformal open-set monitoring for unseen and adaptive attacks in decoy-state BB84. Research Square preprint, 2026. \href{https://doi.org/10.21203/rs.3.rs-11078149/v1}{doi:10.21203/rs.3.rs-11078149/v1}.
+\bibitem{qtrace} S. T. Chongder. Q-TRACE: Physics-based zero-day attack detection for decoy-state quantum key distribution. Preprint, 2026. \href{https://arxiv.org/abs/2611.28945}{arXiv:2611.28945}.
+\bibitem{alkuwari} A. Al-Kuwari et al. Resisting quantum key distribution attacks using quantum machine learning. \emph{IET Quantum Communication}, 7:e70028, 2026. \href{https://doi.org/10.1049/qtc2.70028}{doi:10.1049/qtc2.70028}.
+\bibitem{hoeffding} W. Hoeffding. Probability inequalities for sums of bounded random variables. \emph{Journal of the American Statistical Association}, 58(301):13--30, 1963. \href{https://doi.org/10.1080/01621459.1963.10500830}{doi:10.1080/01621459.1963.10500830}.
+\bibitem{schuld} M. Schuld, V. Bergholm, C. Gogolin, J. Izaac, and N. Killoran. Evaluating analytic gradients on quantum hardware. \emph{Physical Review A}, 99:032331, 2019. \href{https://doi.org/10.1103/PhysRevA.99.032331}{doi:10.1103/PhysRevA.99.032331}.
+\bibitem{bowles} J. Bowles, S. Ahmed, and M. Schuld. Better than classical? The subtle art of benchmarking quantum machine learning models. Preprint, 2024. \href{https://arxiv.org/abs/2403.07059}{arXiv:2403.07059}.
+\end{thebibliography}
+\end{document}
